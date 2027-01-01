@@ -34,6 +34,12 @@ services:
       REDIS_PORT: "6379"
     ports:
       - "127.0.0.1:3000:3000"
+    # default: reaches db and redis. vitecamion: the front's server code reaches the back
+    # at http://vitecamion-back:3000 (the old k8s back-cluster-ip-service:3000).
+    networks:
+      default: {}
+      vitecamion:
+        aliases: [vitecamion-back]
     depends_on:
       db:
         condition: service_healthy
@@ -99,6 +105,12 @@ services:
       db:
         condition: service_healthy
     logging: *logging
+
+# Shared with the front project; created by both deploy.sh scripts.
+networks:
+  vitecamion:
+    name: vitecamion
+    external: true
 
 # The data volumes are created by deploy.sh and marked external, so that
 # `docker compose down -v` can never delete the database.

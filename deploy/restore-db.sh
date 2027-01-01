@@ -20,6 +20,7 @@ export HOST_UID HOST_GID BACK_TAG
 compose() { docker compose "$@"; }
 psql_db() { compose exec -T db sh -c "psql -U \"\$POSTGRES_USER\" -d \"\$POSTGRES_DB\" -v ON_ERROR_STOP=1 -At -c \"$1\""; }
 
+docker network inspect vitecamion > /dev/null 2>&1 || docker network create vitecamion > /dev/null
 docker volume inspect vitecamion_db_data > /dev/null 2>&1 || docker volume create vitecamion_db_data > /dev/null
 docker volume inspect vitecamion_redis_data > /dev/null 2>&1 || docker volume create vitecamion_redis_data > /dev/null
 compose up -d --quiet-pull --wait --wait-timeout 120 db

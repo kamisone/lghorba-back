@@ -28,6 +28,7 @@ IMAGE="redis:7.4-alpine"
 VOLUME="vitecamion_redis_data"
 TMP="vitecamion-redis-import"
 
+docker network inspect vitecamion > /dev/null 2>&1 || docker network create vitecamion > /dev/null
 docker volume inspect vitecamion_db_data > /dev/null 2>&1 || docker volume create vitecamion_db_data > /dev/null
 docker volume inspect "$VOLUME" > /dev/null 2>&1 || docker volume create "$VOLUME" > /dev/null
 compose up -d --quiet-pull --wait --wait-timeout 60 redis

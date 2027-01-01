@@ -26,6 +26,7 @@ export BACK_TAG="$TAG" HOST_UID HOST_GID
 PREVIOUS_TAG="$(cat .deployed-tag 2>/dev/null || true)"
 compose() { docker compose "$@"; }
 
+docker network inspect vitecamion > /dev/null 2>&1 || { log "creating network vitecamion"; docker network create vitecamion > /dev/null; }
 docker volume inspect vitecamion_db_data > /dev/null 2>&1 || { log "creating volume vitecamion_db_data"; docker volume create vitecamion_db_data > /dev/null; }
 docker volume inspect vitecamion_redis_data > /dev/null 2>&1 || { log "creating volume vitecamion_redis_data"; docker volume create vitecamion_redis_data > /dev/null; }
 
