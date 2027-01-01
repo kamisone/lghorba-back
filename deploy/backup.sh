@@ -2,7 +2,7 @@
 # PostgreSQL backups, run inside the db-backup container (postgres image, so
 # pg_dump matches the server's major version).
 #
-#   backup.sh --daily          loop: one dump a day at BACKUP_HOUR_UTC, prune old ones
+#   backup.sh --daily          loop: one dump a day at BACKUP_HOUR_UTC (or later that day if missed), prune old ones
 #   backup.sh --once [label]   one dump now (deploy.sh and restore-db.sh use this)
 #
 # A dump is written as *.partial, checked with pg_restore --list, then renamed, so a
@@ -41,7 +41,8 @@ case "${1:-}" in
     log "daily backups at ${HOUR}:00 UTC, kept ${KEEP_DAYS} days, in $BACKUP_DIR"
     while true; do
       today="$(date -u +%Y%m%d)"
-      if [ "$(date -u +%H)" -eq "$HOUR" ] && ! ls "$BACKUP_DIR/${PGDATABASE}-daily-${today}T"*.dump > /dev/null 2>&1; then
+      # At HOUR or later: a server that was down at HOUR still gets its dump that day.
+      if [ "$(date -u +%H | sed 's/^0//')" -ge "$HOUR" ] && ! ls "$BACKUP_DIR/${PGDATABASE}-daily-${today}T"*.dump > /dev/null 2>&1; then
         # A failed dump is logged and retried at the next check, never fatal.
         if dump_once daily; then prune; else log "FAILED, retrying in 10 minutes"; fi
       fi

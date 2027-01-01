@@ -65,6 +65,8 @@ fi
 
 echo "$TAG" > .deployed-tag
 log "back $TAG is healthy"
+# The backup loop keeps the backup.sh it read at start: restart it so a new one applies.
+compose restart db-backup > /dev/null 2>&1 || log "warning: could not restart db-backup"
 curl -fsS --max-time 5 http://127.0.0.1:3000/health | head -c 300 || true
 echo
 
