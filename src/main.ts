@@ -51,9 +51,10 @@ async function bootstrap() {
   app.useBodyParser('json', { limit: '10mb' });
   app.useBodyParser('urlencoded', { limit: '10mb', extended: true });
 
-  // Requests reach the pod through nginx (back/docker/nginx/default.conf, which
-  // sets `X-Forwarded-For $proxy_add_x_forwarded_for`) and then the k8s/minikube
-  // ingress, which appends again. Without this, `req.ip` is an internal address
+  // Requests reach the container through the host nginx (deploy/nginx/, which
+  // sets `X-Forwarded-For $proxy_add_x_forwarded_for`) and then Docker's port
+  // mapping (a private 172.x hop). Earlier, a k8s/minikube ingress added one more
+  // hop. Without this, `req.ip` is an internal address
   // for every request: geo-IP resolves to null (no country on behaviour events)
   // and IP rate limiting buckets the whole internet into one counter.
   //
@@ -70,7 +71,7 @@ async function bootstrap() {
     .getInstance()
     .set('trust proxy', ['loopback', 'linklocal', 'uniquelocal']);
 
-  // Neither this app nor the nginx layer in front of it (docker/nginx/default.conf)
+  // Neither this app nor the nginx layer in front of it (deploy/nginx/vitecamion.conf)
   // compresses responses today — gzip here cuts JSON list-endpoint payloads
   // significantly for free.
   app.use(compression());

@@ -1,0 +1,19 @@
+# Keep the build context small and free of secrets.
+.git
+.github
+.claude
+.vscode
+.idea
+node_modules
+dist
+coverage
+uploads
+test
+scripts
+deploy
+*.log
+.DS_Store
+.env
+.env.*
+docker-compose.yml
+README.md

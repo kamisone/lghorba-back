@@ -3,9 +3,9 @@ import { Request } from 'express';
 /**
  * Header the edge nginx stamps with the visitor's real address
  * (`proxy_set_header X-Original-Client-IP $remote_addr`, see
- * back/docker/nginx/default.conf).
+ * back/deploy/nginx/vitecamion-proxy.conf).
  *
- * It exists because the k8s ingress rewrites the standard `X-Forwarded-*`
+ * It was added because the former k8s ingress rewrote the standard `X-Forwarded-*`
  * headers with its own peer unless `use-forwarded-headers` is enabled, which
  * destroys the visitor's address before it reaches any pod. Custom headers are
  * passed through untouched, so this survives the hop regardless of cluster
