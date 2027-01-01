@@ -20,6 +20,17 @@ export abstract class DlqAwareWorker extends WorkerHost {
     const maxAttempts = job.opts?.attempts ?? 1;
     if (job.attemptsMade >= maxAttempts) {
       await this.dlqService.route(this.queueName, job, error);
+      await this.onFinalFailure(job, error);
     }
+  }
+
+  /**
+   * Called once when a job has failed for good (retries exhausted), after DLQ
+   * routing. No-op by default; subclasses override it instead of onFailed so
+   * the @OnWorkerEvent registration above stays on a single method.
+   */
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars
+  protected async onFinalFailure(job: Job, error: Error): Promise<void> {
+    // no-op by default
   }
 }

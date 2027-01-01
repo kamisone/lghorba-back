@@ -15,6 +15,7 @@ import { BookingsService } from '../bookings/bookings.service';
 import { TuroEmailParser } from './parsers/turo-email-parser';
 import { GetaroundEmailParser } from './parsers/getaround-email-parser';
 import { ProviderEmailParser, RawEmail } from './parsers/provider-email-parser.interface';
+import { EmailFailureAlertService } from './email-failure-alert.service';
 
 export const EMAIL_INGESTION_QUEUE = 'email-ingestion';
 
@@ -43,6 +44,7 @@ export class EmailIngestionService {
     private readonly bookingsService: BookingsService,
     private readonly turoParser: TuroEmailParser,
     private readonly getaroundParser: GetaroundEmailParser,
+    private readonly failureAlerts: EmailFailureAlertService,
   ) {
     this.parsers = [turoParser, getaroundParser];
   }
@@ -143,6 +145,7 @@ export class EmailIngestionService {
         email, 'failed',
         `No car matched for vehicle name "${extracted.vehicleName}"`,
       );
+      await this.failureAlerts.alertFinalFailure(id); // final: no retry follows
       return; // not transient — admin must review
     }
 
@@ -173,6 +176,7 @@ export class EmailIngestionService {
       if (err instanceof ConflictException) {
         // Booking overlap — not transient, needs review
         await this.updateStatus(email, 'failed', `Booking conflict: ${(err as Error).message}`);
+        await this.failureAlerts.alertFinalFailure(id, { carName: car.name }); // final: no retry follows
         return;
       }
       // Transient error — let BullMQ retry
@@ -188,7 +192,7 @@ export class EmailIngestionService {
     if (!email) throw new NotFoundException(`IngestedEmail ${id} not found`);
     if (email.status === 'booked') throw new BadRequestException('Email already successfully booked');
 
-    await this.repo.update(id, { status: 'pending', errorMessage: null });
+    await this.repo.update(id, { status: 'pending', errorMessage: null, failureAlertedAt: null });
     await this.queue.add(
       'process-email',
       { ingestedEmailId: id } satisfies ProcessEmailJobData,

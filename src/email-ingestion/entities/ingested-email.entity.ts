@@ -77,6 +77,10 @@ export class IngestedEmail {
   @Column({ type: 'varchar', nullable: true })
   reservationNumber: string | null;
 
+  /** When the "failed for good" alert was sent; null again after a replay. */
+  @Column({ type: 'timestamptz', nullable: true })
+  failureAlertedAt: Date | null;
+
   @CreateDateColumn()
   createdAt: Date;
 

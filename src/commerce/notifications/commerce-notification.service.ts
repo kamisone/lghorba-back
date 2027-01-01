@@ -34,6 +34,15 @@ export interface AdminNotifPayload {
   totalCents?:    number;
   couponCode?:    string | null;
   items?:         Array<{ title: string; quantity: number; unitPriceCents: number }>;
+  /**
+   * Urgent operational alerts are sent on every enabled channel, regardless
+   * of the per-event opt-in list (which only covers shop events).
+   */
+  urgent?:        boolean;
+  /** Extra label/value rows shown in the email and appended to the SMS. */
+  details?:       Array<{ label: string; value: string }>;
+  /** One highlighted sentence shown under the summary. */
+  notice?:        string;
 }
 
 @Injectable()
@@ -105,7 +114,7 @@ export class CommerceNotificationService {
 
   async notify(payload: AdminNotifPayload): Promise<void> {
     const settings = await this.getSettings();
-    if (!settings.events.includes(payload.event)) return;
+    if (!payload.urgent && !settings.events.includes(payload.event)) return;
 
     const promises: Promise<void>[] = [];
 
@@ -143,8 +152,10 @@ export class CommerceNotificationService {
 
   private async sendSms(phones: string[], payload: AdminNotifPayload): Promise<void> {
     const appUrl  = (process.env.APP_URL ?? '').replace(/\/$/, '');
-    const lines   = [`[${this.sellerName}] ${payload.summary}`];
+    const lines   = [`[${this.sellerName}] ${payload.urgent ? 'URGENT: ' : ''}${payload.summary}`];
     if (payload.orderNumber) lines.push(`#${payload.orderNumber}`);
+    for (const d of payload.details ?? []) lines.push(`${d.label}: ${d.value}`);
+    if (payload.notice)      lines.push(payload.notice);
     if (payload.detailUrl)   lines.push(`${appUrl}${payload.detailUrl}`);
     const message = lines.join('\n');
 
@@ -169,7 +180,7 @@ export class CommerceNotificationService {
     }
 
     const appUrl = (process.env.APP_URL ?? '').replace(/\/$/, '');
-    const subject = `[${this.sellerName}] ${payload.summary}`;
+    const subject = `[${this.sellerName}] ${payload.urgent ? 'URGENT: ' : ''}${payload.summary}`;
     const html = this.buildEmailHtml(payload, appUrl);
 
     for (const addr of addresses) {
@@ -239,10 +250,21 @@ export class CommerceNotificationService {
       ? `<p style="margin:12px 0 0;font-size:13px;color:#64748b;">Customer: <strong style="color:#0f172a;">${esc(payload.customerName ?? '')} </strong>${payload.customerEmail ? `<span style="color:#475569;">${esc(payload.customerEmail)}</span>` : ''}</p>`
       : '';
 
+    const detailsHtml = payload.details && payload.details.length > 0
+      ? `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-collapse:collapse;margin:12px 0 0;">${
+          payload.details.map(d => this.summaryRow(esc(d.label), esc(d.value))).join('')
+        }</table>`
+      : '';
+    const noticeHtml = payload.notice
+      ? `<p style="margin:12px 0 0;padding:10px 12px;border-radius:6px;background:#fef2f2;color:#b91c1c;font-size:14px;font-weight:700;">${esc(payload.notice)}</p>`
+      : '';
+
     const body = `
-      <p style="margin:0 0 4px;font-size:12px;font-weight:700;color:#64748b;text-transform:uppercase;letter-spacing:.04em;">${esc(label)}</p>
+      <p style="margin:0 0 4px;font-size:12px;font-weight:700;color:${payload.urgent ? '#dc2626' : '#64748b'};text-transform:uppercase;letter-spacing:.04em;">${payload.urgent ? 'URGENT · ' : ''}${esc(label)}</p>
       <p style="margin:0 0 4px;font-size:20px;font-weight:800;color:#0f172a;">${esc(payload.summary)}</p>
       ${payload.orderNumber ? `<p style="margin:0;font-size:14px;color:#64748b;">Order <strong style="color:#0f172a;">#${esc(payload.orderNumber)}</strong></p>` : ''}
+      ${noticeHtml}
+      ${detailsHtml}
       ${customerHtml}
       ${itemsHtml}
       ${pricingHtml}
@@ -267,6 +289,7 @@ export class CommerceNotificationService {
       order_shipped:     'Order Shipped',
       order_delivered:   'Order Delivered',
       low_stock:         'Low Stock Alert',
+      email_import_failed: 'Booking Email Failed',
     };
     return labels[event] ?? event;
   }

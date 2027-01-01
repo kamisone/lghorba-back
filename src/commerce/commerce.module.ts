@@ -334,6 +334,7 @@ const ENTITIES = [
     ReplayRetentionService,
   ],
   exports: [
+    CommerceNotificationService,
     ProductService,
     InventoryService,
     CartService,

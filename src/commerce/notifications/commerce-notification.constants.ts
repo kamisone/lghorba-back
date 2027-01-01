@@ -22,4 +22,6 @@ export type CommerceNotifEvent =
   | 'order_cancelled'
   | 'order_shipped'
   | 'order_delivered'
-  | 'low_stock';
+  | 'low_stock'
+  // Operational alert (not a shop event): a booking email failed for good.
+  | 'email_import_failed';
