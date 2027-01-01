@@ -127,15 +127,23 @@ jobs:
           ssh server "test -d '$DEPLOY_DIR' && test -w '$DEPLOY_DIR'" \
             || { echo "$DEPLOY_DIR must exist and be writable by the deploy user (see deploy/README.md)"; exit 1; }
           scp -q deploy/docker-compose.yml deploy/deploy.sh deploy/backup.sh \
-                 deploy/restore-db.sh deploy/restore-redis.sh "server:$DEPLOY_DIR/"
-          # Copied for reference only: installing them in /etc/nginx stays a manual step.
+                 deploy/restore-db.sh deploy/restore-redis.sh deploy/install-nginx.sh "server:$DEPLOY_DIR/"
+          # Installed into /etc/nginx by install-nginx.sh, after the deploy.
           ssh server "mkdir -p '$DEPLOY_DIR/nginx'"
           scp -q deploy/nginx/vitecamion.conf deploy/nginx/vitecamion-proxy.conf "server:$DEPLOY_DIR/nginx/"
           scp -q server.env "server:$DEPLOY_DIR/.env.new"
-          ssh server "cd '$DEPLOY_DIR' && chmod 600 .env.new && mv .env.new .env && chmod 755 deploy.sh backup.sh restore-db.sh restore-redis.sh"
+          ssh server "cd '$DEPLOY_DIR' && chmod 600 .env.new && mv .env.new .env && chmod 755 deploy.sh backup.sh restore-db.sh restore-redis.sh install-nginx.sh"
 
       - name: Deploy
         run: ssh server "'$DEPLOY_DIR/deploy.sh' '${{ steps.tag.outputs.tag }}'"
+
+      # Installs deploy/nginx/* into /etc/nginx and reloads nginx, only if the files changed
+      # and `nginx -t` accepts them (otherwise the previous files are put back).
+      - name: Update nginx
+        run: |
+          ssh server "sudo -n true" 2> /dev/null \
+            || { echo "::error::the deploy user needs passwordless sudo to update nginx (see deploy/README.md)"; exit 1; }
+          ssh server "sudo -n '$DEPLOY_DIR/install-nginx.sh'"
 
       - name: Clean up
         if: always()

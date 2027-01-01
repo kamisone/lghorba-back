@@ -9,10 +9,10 @@ internet ─> host nginx :80/:443 ─┬─ /api/*  -> 127.0.0.1:3000  vitecamio
 
 | On the server | What |
 |---|---|
-| `/srv/vitecamion/back/` | `docker-compose.yml`, `.env` (600), `deploy.sh`, `backup.sh`, `restore-db.sh`, `restore-redis.sh`, `nginx/` (reference copies), `backups/`, `.deployed-tag` |
+| `/srv/vitecamion/back/` | `docker-compose.yml`, `.env` (600), `deploy.sh`, `backup.sh`, `restore-db.sh`, `restore-redis.sh`, `install-nginx.sh`, `nginx/`, `backups/`, `.deployed-tag` |
 | `/srv/vitecamion/front/` | `docker-compose.yml`, `.env` (600), `deploy.sh`, `.deployed-tag` |
 | Docker volumes | `vitecamion_db_data` (PostgreSQL), `vitecamion_redis_data` (Redis AOF): external, so `docker compose down -v` cannot delete them |
-| `/etc/nginx/conf.d/vitecamion.conf`, `/etc/nginx/vitecamion-proxy.conf` | Installed by hand from `deploy/nginx/` |
+| `/etc/nginx/conf.d/vitecamion.conf`, `/etc/nginx/vitecamion-proxy.conf` | Installed by `install-nginx.sh` (run by CI after each deploy) from `deploy/nginx/` |
 
 **What CI does** (`.github/workflows/deploy-preprod.yml`, on push to `dev`): builds the image, pushes
 `mo29172/lghorba_back:v<run>`, writes `.env` from the GitHub secrets, copies the files above, runs
@@ -37,6 +37,12 @@ sudo usermod -aG docker <deploy-user>        # then log out and back in
 sudo install -d -o <deploy-user> -g <deploy-user> -m 750 /srv/vitecamion /srv/vitecamion/back /srv/vitecamion/front
 sudo ss -ltnp | grep -E ':(3000|3001)\b'     # must print nothing: both ports must be free
 ```
+
+CI updates nginx after each back deploy with `sudo -n ./install-nginx.sh`, so the deploy user needs
+passwordless sudo. Check it, as that user: `sudo -n true && echo OK`. On Ubuntu cloud servers the
+`ubuntu` user has it by default. The script runs from `/srv/vitecamion/back`, which that user can
+write, so this is only safe for a user that already has full sudo (as `ubuntu` does): never grant
+passwordless sudo on this one script to a user without it.
 
 CI uses the existing secrets only (`SERVER_HOST`, `SERVER_USER`, `SERVER_SSH_KEY` in the back,
 `SERVER_SSH_PRIVATE_KEY` in the front). It reads the server's SSH host key with `ssh-keyscan` at each run,
@@ -86,11 +92,10 @@ chmod 600 backups/cutover.*; ls -l backups/cutover.*
 curl -s 127.0.0.1:3000/health; echo
 curl -sI 127.0.0.1:3001/fr | head -1
 
-# 3.5 Point nginx at the new stack (keeps the old file for a rollback).
-sudo cp nginx/vitecamion-proxy.conf /etc/nginx/vitecamion-proxy.conf
-sudo cp nginx/vitecamion.conf /etc/nginx/conf.d/vitecamion.conf
-sudo mv /etc/nginx/conf.d/default.conf /root/nginx-default.conf.minikube
-sudo nginx -t && sudo systemctl reload nginx
+# 3.5 Point nginx at the new stack. Installs deploy/nginx/*, removes the old minikube
+#     default.conf (saved in /var/backups/vitecamion-nginx/<time>/), checks with nginx -t,
+#     reloads. On a failed check it puts the previous files back and does not reload.
+sudo ./install-nginx.sh
 ```
 
 **Check** from your computer: `https://vitecamion.com/api/health` shows `"status":"ok"`; the site, admin
@@ -99,7 +104,8 @@ login, a booking page, the support chat and a test checkout work.
 **Rollback** (only during the switch-over; anything written to the new database since 3.4 is not carried back):
 
 ```bash
-sudo rm /etc/nginx/conf.d/vitecamion.conf && sudo mv /root/nginx-default.conf.minikube /etc/nginx/conf.d/default.conf
+sudo rm /etc/nginx/conf.d/vitecamion.conf
+sudo cp -p "$(ls -d /var/backups/vitecamion-nginx/*/ | head -1)default.conf" /etc/nginx/conf.d/default.conf
 sudo nginx -t && sudo systemctl reload nginx
 cd /srv/vitecamion/back && BACK_TAG=$(cat .deployed-tag) docker compose stop back
 kubectl scale deployment back-deployment --replicas=1
@@ -138,7 +144,7 @@ your ids first: `export BACK_TAG=$(cat .deployed-tag) HOST_UID=$(id -u) HOST_GID
 | Restore a backup | `./restore-db.sh backups/<file>.dump --replace`, then `./deploy.sh $(cat .deployed-tag)` |
 | psql | `docker compose exec db sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB"'` |
 | Change a setting | Change the GitHub secret, then re-run the workflow (`.env` is rewritten on every deploy) |
-| Change nginx | Edit `deploy/nginx/`, deploy, then `sudo cp` as in 3.5 and `sudo nginx -t && sudo systemctl reload nginx` |
+| Change nginx | Edit `deploy/nginx/` and push: CI installs it after the deploy (`install-nginx.sh`: `nginx -t` first, previous files put back on failure) |
 
 **Backups live on the server only.** Copy `backups/` somewhere else regularly (another machine or a
 storage bucket): a backup on the same disk does not survive the loss of the server.
