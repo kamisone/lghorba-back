@@ -58,5 +58,5 @@ pids
 
 # Diagnostic reports (https://nodejs.org/api/report.html)
 report.[0-9]*.[0-9]*.[0-9]*.[0-9]*.json
-# Phase 1.5 probe: generated word list
-scripts/calendar-feasibility/allowlist.txt
+# Run reports and screenshots of the calendar scripts
+scripts/calendar-feasibility/feasibility/

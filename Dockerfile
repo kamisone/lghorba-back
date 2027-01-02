@@ -25,8 +25,13 @@ ENV NODE_ENV=production \
 WORKDIR /app
 COPY --from=build --chown=node:node /app/package.json ./package.json
 COPY --from=build --chown=node:node /app/node_modules ./node_modules
-COPY --from=build --chown=node:node /app/dist ./dist
+# Chromium for the calendar scripts (npm run calendar:probe / calendar:block).
+RUN npx --no playwright install-deps chromium && rm -rf /var/lib/apt/lists/*
 USER node
+RUN npx --no playwright install --only-shell chromium
+COPY --from=build --chown=node:node /app/tsconfig.json ./tsconfig.json
+COPY --from=build --chown=node:node /app/scripts ./scripts
+COPY --from=build --chown=node:node /app/dist ./dist
 EXPOSE 3000
 
 # /health answers 200 with {"status": "ok" | "degraded" | "down"}; only "down"

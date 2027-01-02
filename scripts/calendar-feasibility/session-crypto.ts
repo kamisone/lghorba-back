@@ -11,7 +11,6 @@
 import { createCipheriv, createDecipheriv, randomBytes } from 'crypto';
 import { execFileSync } from 'child_process';
 import { promises as fs } from 'fs';
-import * as os from 'os';
 import * as path from 'path';
 
 export type Platform = 'turo' | 'getaround';
@@ -34,7 +33,7 @@ export interface EncryptedSessionFile {
 }
 
 export function sessionDir(): string {
-  return process.env.VITECAMIO_SESSION_DIR ?? path.join(os.homedir(), '.vitecamio', 'sessions');
+  return process.env.VITECAMIO_SESSION_DIR ?? path.join(__dirname, 'sessions');
 }
 
 export function sessionPath(platform: Platform): string {

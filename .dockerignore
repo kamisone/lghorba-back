@@ -9,7 +9,7 @@ dist
 coverage
 uploads
 test
-scripts
+scripts/calendar-feasibility/feasibility
 deploy
 *.log
 .DS_Store
